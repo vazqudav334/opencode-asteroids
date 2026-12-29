@@ -38,6 +38,7 @@ Luego visita `http://localhost:3000`.
 | Grande    | 20     |
 | Mediano   | 50     |
 | Pequeño   | 100    |
+| Estrella fugaz | 150 |
 
 ## Características
 
@@ -50,3 +51,9 @@ Luego visita `http://localhost:3000`.
   - Si se recoge otro mientras está activo, suma 5 s más al tiempo restante
   - El efecto y los ítems en pantalla se pierden al morir o al cambiar de nivel
   - Se indica en el HUD con el tiempo restante y una barra que se acorta según se agota; la nave se dibuja en cian
+- Asteroide especial **estrella fugaz**
+  - Aparece periódicamente cada 12–20 s (como máximo una activa a la vez)
+  - Se mueve a ~2,5× la velocidad normal, deja estela amarilla/naranja y parpadea en sus últimos 2 s
+  - Desaparece sola a los 6 s; mientras siga viva impide completar el nivel
+  - Al destruirla otorga 150 puntos, no se divide y no suelta power-up
+  - Es peligrosa al colisionar con la nave, igual que un asteroide normal
