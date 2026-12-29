@@ -130,6 +130,7 @@ class Ship {
     this.vy     = 0;
     this.radius = 12;
     this.thrusting     = false;
+    this.braking       = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.speedBoost    = 0;
@@ -146,15 +147,31 @@ class Ship {
     const ROT   = 3.5;   // rad/s
     // El power-up "Velocidad" duplica solo el empuje
     const THRUST = 260 * (this.speedBoost > 0 ? SPEED_MULT : 1);  // px/s²
+    const BRAKE  = 700;  // px/s² (el power-up no afecta al freno)
     const DRAG   = 0.987;
 
     if (keys['ArrowLeft'])  this.angle -= ROT * dt;
     if (keys['ArrowRight']) this.angle += ROT * dt;
 
-    this.thrusting = !!keys['ArrowUp'];
+    // El freno (↓) anula el empuje (↑)
+    this.braking = !!keys['ArrowDown'];
+    this.thrusting = !!keys['ArrowUp'] && !this.braking;
     if (this.thrusting) {
       this.vx += Math.cos(this.angle) * THRUST * dt;
       this.vy += Math.sin(this.angle) * THRUST * dt;
+    }
+
+    // Frenar: desacelera en sentido contrario a la velocidad, sin invertirla
+    if (this.braking) {
+      const speed = Math.hypot(this.vx, this.vy);
+      if (speed <= BRAKE * dt) {
+        this.vx = 0;
+        this.vy = 0;
+      } else if (speed > 0) {
+        const decel = BRAKE * dt;
+        this.vx -= (this.vx / speed) * decel;
+        this.vy -= (this.vy / speed) * decel;
+      }
     }
 
     this.vx *= DRAG;
@@ -204,6 +221,17 @@ class Ship {
       ctx.stroke();
     }
 
+    // Fuegos de frenado en la proa (retropropulsores)
+    if (this.braking && Math.random() > 0.35) {
+      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(13, side * 3);
+        ctx.lineTo(13 + rand(5, 10), side * rand(5, 8));
+        ctx.stroke();
+      }
+    }
+
     ctx.restore();
   }
 }
@@ -248,6 +276,8 @@ const POWERUP_TTL          = 10;     // segundos que permanece en pantalla
 const POWERUP_INTERVAL_MIN = 15;     // intervalo de aparición periódica (s)
 const POWERUP_INTERVAL_MAX = 25;
 const POWERUP_COLOR        = '#00e5ff';
+const POWERUP_BAR_W        = 160;    // ancho de la barra de tiempo en el HUD
+const POWERUP_BAR_H        = 6;      // alto de la barra de tiempo en el HUD
 
 class PowerUp {
   constructor(x, y, type = 'speed') {
@@ -482,6 +512,14 @@ function drawHUD() {
   if (ship.speedBoost > 0) {
     ctx.fillStyle = POWERUP_COLOR;
     ctx.fillText(`VELOCIDAD ${ship.speedBoost.toFixed(1)}s`, 14, 48);
+
+    // Barra de tiempo restante: se acorta de derecha a izquierda
+    const barY = 56;
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.22)';
+    ctx.fillRect(14, barY, POWERUP_BAR_W, POWERUP_BAR_H);
+    ctx.fillStyle = POWERUP_COLOR;
+    ctx.fillRect(14, barY, POWERUP_BAR_W * Math.min(1, ship.speedBoost / SPEED_DURATION), POWERUP_BAR_H);
+
     ctx.fillStyle = '#fff';
   }
 

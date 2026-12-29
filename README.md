@@ -28,6 +28,7 @@ Luego visita `http://localhost:3000`.
 | --------- | ---------- |
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
+| `↓`       | Frenar     |
 | `Espacio` | Disparar   |
 
 ## Puntuación
@@ -43,8 +44,9 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Frenado con `↓`: desacelera la nave en sentido contrario a su velocidad (sin invertirla e independiente de la orientación), anula el propulsor mientras se mantiene pulsado y muestra retropropulsores en la proa
 - Power-up **Velocidad**: duplica el empuje de la nave durante 5 s
   - Aparece al destruir asteroides (15 % de probabilidad) o flotando en el espacio cada 15–25 s
   - Si se recoge otro mientras está activo, suma 5 s más al tiempo restante
   - El efecto y los ítems en pantalla se pierden al morir o al cambiar de nivel
-  - Se indica en el HUD con el tiempo restante y la nave se dibuja en cian
+  - Se indica en el HUD con el tiempo restante y una barra que se acorta según se agota; la nave se dibuja en cian
