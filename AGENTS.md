@@ -22,8 +22,9 @@ Static HTML5 Canvas clone of Asteroids in vanilla JS. Three files: `index.html`,
 - `killShip()` decrements lives, enters `'dead'` for 2 s (or `'gameover'` at 0). `nextLevel()` keeps `score`, clears bullets/particles, resets the ship (re-granting invincibility), and spawns `3 + level` large asteroids. Level advances when `asteroids.length === 0 && !shootingStar` after collisions.
 - Power-up `Velocidad`: `DROP_CHANCE` 15 % al destruir asteroides, aparición periódica cada 15–25 s, `POWERUP_TTL` 10 s, otorga +5 s de `speedBoost` (multiplicador de empuje ×2). Se pierde al morir o cambiar de nivel.
 - Estrella fugaz (`ShootingStar`): aparece cada 12–20 s si no hay una activa, tamaño 2 (radio 30), velocidad base ×2,5, `ttl` 6 s (parpadea en los últimos 2 s), 150 pts al destruirla sin dividirse ni soltar power-up; colisiona con la nave igual que un asteroide y bloquea el fin de nivel mientras siga viva.
+- Skins (`SHIP_SKINS`): 4 skins vectoriales (Clásica, Caza, OVNI, Estrella) con `draw(ctx)` en coordenadas locales (morro hacia +x), `color`, `flame` y `brake` (anclajes de llamas); misma caja de colisión y `NOSE` para todas. `KeyC` cicla la skin en cualquier estado y se persiste en `localStorage` (`SKIN_STORAGE_KEY = 'asteroids.skin'`); no se reinicia con `initGame()`. Con `speedBoost` activo la nave se pinta en `POWERUP_COLOR`. El HUD muestra `C: SKIN — NOMBRE` abajo y los iconos de vida usan la skin activa.
 - Input: `keys` = held, `justPressed` = edge. `pressed(code)` consumes the flag, so call it only once per frame. `keydown` only sets `justPressed` when the key was not already held; Space/arrows call `preventDefault()`.
 
 ## Conventions / gotchas
 - UI strings, README, and code comments are in Spanish; keep new user-facing text and comments in Spanish (`NIVEL`, `PUNTAJE`, `ESPACIO PARA REINICIAR`).
-- `README.md` documents the power-up "Velocidad" and the "estrella fugaz"; keep it in sync when changing those features.
+- `README.md` documents the power-up "Velocidad", the "estrella fugaz" and the ship skins; keep it in sync when changing those features.
