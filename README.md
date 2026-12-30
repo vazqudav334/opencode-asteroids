@@ -30,6 +30,7 @@ Luego visita `http://localhost:3000`.
 | `↑`       | Propulsar  |
 | `↓`       | Frenar     |
 | `Espacio` | Disparar   |
+| `C`       | Cambiar skin de la nave |
 
 ## Puntuación
 
@@ -57,3 +58,8 @@ Luego visita `http://localhost:3000`.
   - Desaparece sola a los 6 s; mientras siga viva impide completar el nivel
   - Al destruirla otorga 150 puntos, no se divide y no suelta power-up
   - Es peligrosa al colisionar con la nave, igual que un asteroide normal
+- Skins de la nave (4, todas disponibles desde el inicio)
+  - **Clásica** (blanca), **Caza** (verde), **OVNI** (violeta) y **Estrella** (dorada)
+  - Se cambia en partida con `C`, que cicla entre ellas y resalta el nombre en el aviso inferior
+  - La elección se guarda en `localStorage` y se recuerda entre sesiones
+  - Los iconos de vidas del HUD usan la silueta y el color de la skin activa; con el power-up **Velocidad** la nave se sigue dibujando en cian
