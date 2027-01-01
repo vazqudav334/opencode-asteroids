@@ -358,6 +358,7 @@ class Ship {
     this.shootCooldown = 0;
     this.speedBoost    = 0;
     this.shield        = 0;
+    this.tripleShot    = 0;
     this.dead          = false;
   }
 
@@ -369,6 +370,8 @@ class Ship {
     if (this.speedBoost < 0) this.speedBoost = 0;
     if (this.shield        > 0) this.shield        -= dt;
     if (this.shield < 0) this.shield = 0;
+    if (this.tripleShot    > 0) this.tripleShot    -= dt;
+    if (this.tripleShot < 0) this.tripleShot = 0;
 
     const ROT   = 3.5;   // rad/s
     // El power-up "Velocidad" duplica solo el empuje
@@ -412,6 +415,12 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+    if (this.tripleShot > 0) {
+      // Tres balas en abanico: izquierda, centro y derecha
+      return [-TRIPLE_SPREAD, 0, TRIPLE_SPREAD].map(offset =>
+        new Bullet(ox, oy, this.angle + offset)
+      );
+    }
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -424,8 +433,9 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    // Cian mientras el power-up "Velocidad" está activo; si no, el color de la skin
-    ctx.strokeStyle = this.speedBoost > 0 ? POWERUP_COLOR : skin.color;
+    // Magenta con "Disparo triple"; si no, cian con "Velocidad"; si no, el color de la skin
+    ctx.strokeStyle = this.tripleShot > 0 ? TRIPLE_COLOR
+                    : this.speedBoost > 0 ? POWERUP_COLOR : skin.color;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
     skin.draw(ctx);
@@ -517,17 +527,27 @@ class Particle {
 // ── Power-ups ─────────────────────────────────────────────────────────────────
 const SPEED_DURATION              = 5;          // segundos que otorga cada recogida de Velocidad
 const SPEED_MULT                  = 2;          // multiplicador de empuje
+const TRIPLE_DURATION             = 5;          // segundos que otorga cada recogida de Disparo triple
+const TRIPLE_SPREAD               = 0.21;       // apertura del abanico en radianes (≈ ±12°)
 const SHIELD_DURATION             = 8;          // segundos que otorga cada recogida de Escudo
-const DROP_CHANCE                 = 0.15;       // probabilidad de caída al destruir un asteroide
+const DROP_CHANCE                 = 0.15;       // probabilidad de caída al destruir un asteroide (un solo tipo)
 const POWERUP_TTL                 = 10;         // segundos que permanece en pantalla
-const POWERUP_INTERVAL_MIN        = 15;         // intervalo de aparición periódica de Velocidad (s)
+const POWERUP_INTERVAL_MIN        = 15;         // intervalo de aparición periódica de Velocidad y Disparo triple (s)
 const POWERUP_INTERVAL_MAX        = 25;
 const SHIELD_POWERUP_INTERVAL_MIN = 15;         // intervalo de aparición periódica de Escudo (s)
 const SHIELD_POWERUP_INTERVAL_MAX = 25;
-const POWERUP_COLOR               = '#00e5ff';
-const SHIELD_COLOR                = '#7cff6b';
+const POWERUP_MIN_DISTANCE        = 60;         // separación mínima entre power-ups (px)
+const POWERUP_COLOR               = '#00e5ff';  // Velocidad
+const TRIPLE_COLOR                = '#ff4d8d';  // Disparo triple
+const SHIELD_COLOR                = '#7cff6b';  // Escudo
 const POWERUP_BAR_W               = 160;        // ancho de la barra de tiempo en el HUD
 const POWERUP_BAR_H               = 6;          // alto de la barra de tiempo en el HUD
+
+const POWERUP_INFO = {
+  speed:  { label: 'VELOCIDAD',      color: POWERUP_COLOR, fill: 'rgba(0, 229, 255, 0.15)',  duration: SPEED_DURATION },
+  triple: { label: 'DISPARO TRIPLE', color: TRIPLE_COLOR,  fill: 'rgba(255, 77, 141, 0.15)', duration: TRIPLE_DURATION },
+  shield: { label: 'ESCUDO',         color: SHIELD_COLOR,  fill: 'rgba(124, 255, 107, 0.15)', duration: SHIELD_DURATION },
+};
 
 class PowerUp {
   constructor(x, y, type = 'speed') {
@@ -548,17 +568,18 @@ class PowerUp {
     // Parpadea en los últimos 2 segundos antes de desaparecer
     if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
 
-    const isShield = this.type === 'shield';
+    const info = POWERUP_INFO[this.type] || POWERUP_INFO.speed;
+
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.strokeStyle = isShield ? SHIELD_COLOR : POWERUP_COLOR;
-    ctx.fillStyle   = isShield ? 'rgba(124, 255, 107, 0.15)' : 'rgba(0, 229, 255, 0.15)';
+    ctx.strokeStyle = info.color;
+    ctx.fillStyle   = info.fill;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
 
     const r = this.radius + Math.sin(this.ttl * 6) * 1.5;
 
-    if (isShield) {
+    if (this.type === 'shield') {
       // Hexágono con pulso
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
@@ -593,12 +614,21 @@ class PowerUp {
       ctx.fill();
       ctx.stroke();
 
-      // Rayo
+      // Icono: rayo para Velocidad, tres trazos en abanico para Disparo triple
       ctx.beginPath();
-      ctx.moveTo( 2, -7);
-      ctx.lineTo(-3,  0);
-      ctx.lineTo( 1,  0);
-      ctx.lineTo(-2,  7);
+      if (this.type === 'triple') {
+        ctx.moveTo( 0,  5);
+        ctx.lineTo(-7, -6);
+        ctx.moveTo( 0,  5);
+        ctx.lineTo( 0, -8);
+        ctx.moveTo( 0,  5);
+        ctx.lineTo( 7, -6);
+      } else {
+        ctx.moveTo( 2, -7);
+        ctx.lineTo(-3,  0);
+        ctx.lineTo( 1,  0);
+        ctx.lineTo(-2,  7);
+      }
       ctx.stroke();
     }
 
@@ -612,6 +642,7 @@ let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let powerupTimer;
+let triplePowerupTimer;
 let shieldPowerupTimer;
 let shootingStar;        // estrella fugaz activa (o null)
 let shootingStarTimer;
@@ -628,18 +659,28 @@ function spawnAsteroids(count) {
   }
 }
 
-function spawnPowerUp(x, y, type = Math.random() < 0.5 ? 'speed' : 'shield') {
+function randomPowerUpType() {
+  return ['speed', 'triple', 'shield'][randInt(0, 2)];
+}
+
+function spawnPowerUp(x, y, type = randomPowerUpType()) {
   if (x === undefined) {
-    // Posición aleatoria lejos de la nave y sin solaparse con asteroides
+    // Posición aleatoria lejos de la nave, de las rocas y de otros power-ups
     const MARGIN = 40;
-    for (let attempt = 0; attempt < 50; attempt++) {
+    let colocado = false;
+    for (let attempt = 0; attempt < 50 && !colocado; attempt++) {
       x = rand(MARGIN, W - MARGIN);
       y = rand(MARGIN, H - MARGIN);
       const lejosDeNave  = Math.hypot(x - ship.x, y - ship.y) > 100;
       const libreDeRocas = asteroids.every(a => Math.hypot(a.x - x, a.y - y) > a.radius + 30)
         && (!shootingStar || Math.hypot(shootingStar.x - x, shootingStar.y - y) > shootingStar.radius + 30);
-      if (lejosDeNave && libreDeRocas) break;
+      const libreDeOtros = powerups.every(p => Math.hypot(p.x - x, p.y - y) > POWERUP_MIN_DISTANCE);
+      colocado = lejosDeNave && libreDeRocas && libreDeOtros;
     }
+    if (!colocado) return;
+  } else if (powerups.some(p => Math.hypot(p.x - x, p.y - y) <= POWERUP_MIN_DISTANCE)) {
+    // No apilar la caída sobre otro power-up: se descarta
+    return;
   }
   powerups.push(new PowerUp(x, y, type));
 }
@@ -668,6 +709,7 @@ function initGame() {
   level  = 1;
   state  = 'playing';
   powerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
+  triplePowerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
   shieldPowerupTimer = rand(SHIELD_POWERUP_INTERVAL_MIN, SHIELD_POWERUP_INTERVAL_MAX);
   shootingStar = null;
   shootingStarTimer = rand(SHOOTING_STAR_INTERVAL_MIN, SHOOTING_STAR_INTERVAL_MAX);
@@ -680,6 +722,7 @@ function nextLevel() {
   particles = [];
   powerups  = [];   // el efecto y los ítems se pierden al cambiar de nivel
   powerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
+  triplePowerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
   shieldPowerupTimer = rand(SHIELD_POWERUP_INTERVAL_MIN, SHIELD_POWERUP_INTERVAL_MAX);
   shootingStar = null;
   shootingStarTimer = rand(SHOOTING_STAR_INTERVAL_MIN, SHOOTING_STAR_INTERVAL_MAX);
@@ -695,6 +738,7 @@ function destroyAsteroid(a) {
   a.dead = true;
   score += POINTS[a.size];
   explode(a.x, a.y, a.size * 5);
+  // Una sola tirada por asteroide: como máximo cae un power-up de tipo aleatorio
   if (Math.random() < DROP_CHANCE) spawnPowerUp(a.x, a.y);
   return a.split();
 }
@@ -704,6 +748,7 @@ function killShip() {
   ship.dead = true;
   ship.speedBoost = 0;   // los efectos se pierden al morir
   ship.shield = 0;
+  ship.tripleShot = 0;
   powerups = [];
   lives--;
   if (lives <= 0) {
@@ -785,11 +830,16 @@ function update(dt) {
   }
   bullets   = bullets.filter(b => !b.dead);
 
-  // Power-up Velocidad: aparición periódica
+  // Power-ups: aparición periódica independiente por tipo
   powerupTimer -= dt;
   if (powerupTimer <= 0) {
     spawnPowerUp(undefined, undefined, 'speed');
     powerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
+  }
+  triplePowerupTimer -= dt;
+  if (triplePowerupTimer <= 0) {
+    spawnPowerUp(undefined, undefined, 'triple');
+    triplePowerupTimer = rand(POWERUP_INTERVAL_MIN, POWERUP_INTERVAL_MAX);
   }
 
   // Power-up Escudo: aparición periódica con temporizador independiente
@@ -811,6 +861,7 @@ function update(dt) {
     if (dist(ship, p) < ship.radius + p.radius) {
       p.dead = true;
       if (p.type === 'speed') ship.speedBoost += SPEED_DURATION;
+      else if (p.type === 'triple') ship.tripleShot += TRIPLE_DURATION;
       else if (p.type === 'shield') ship.shield += SHIELD_DURATION;
     }
   }
@@ -891,13 +942,17 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.fillText(`SCORE  ${score}`, 14, 26);
 
+  // Efectos activos: una fila por power-up, con su color y barra de tiempo
+  const activeEffects = [
+    { type: 'speed',  time: ship.speedBoost },
+    { type: 'triple', time: ship.tripleShot },
+    { type: 'shield', time: ship.shield },
+  ].filter(effect => effect.time > 0);
+
   let statusY = 48;
-  if (ship.speedBoost > 0) {
-    drawPowerUpStatus('VELOCIDAD', ship.speedBoost, SPEED_DURATION, POWERUP_COLOR, statusY);
-    statusY += 34;
-  }
-  if (ship.shield > 0) {
-    drawPowerUpStatus('ESCUDO', ship.shield, SHIELD_DURATION, SHIELD_COLOR, statusY);
+  for (const effect of activeEffects) {
+    const info = POWERUP_INFO[effect.type];
+    drawPowerUpStatus(info.label, effect.time, info.duration, info.color, statusY);
     statusY += 34;
   }
 
